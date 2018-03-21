@@ -1,5 +1,5 @@
 # jWrite
-Credit to Tony Wilk
+Credit to [Tony Wilk](https://www.codeproject.com/Members/tonywilk)
 
 Orginal publish [jWrite-a-really-simple-JSON-writer-in-C](https://www.codeproject.com/Articles/887604/jWrite-a-really-simple-JSON-writer-in-C)
 # 
@@ -51,3 +51,89 @@ The output is prettyfied (it's an option) and has all the { } [ ] , : " characte
 Although this looks very straightforward, not a lot different than a load of sprintf()s you may say, but jWrite does a few really useful things: it helps you make the output valid JSON.
 
 You can easily call a sequence of jWrite functions which are invalid, like:
+
+```c
+jwOpen( buffer, buflen, JW_OBJECT, JW_PRETTY );  // open root node as object
+jwObj_string( "key", "value" );                  // writes "key":"value"
+jwObj_int( "int", 1 );                           // writes "int":1
+    jwArr_int( 0 );                              // add a few integers to the array
+...
+```
+Since the JSON root is an object, we must insert "key":"value" pairs, so the call to jwArr_int( 0 ) is not valid at this point... this sets an internal error flag to "tried to write Array value into Object" and ignores subsequent function calls until the ending jwClose() when it reports the error.
+
+When writing a large JSON file, it may be difficult to figure out where you went wrong... in this case, jWrite helps out by giving you the number of the function which caused the error and leaving the partially-constructed JSON in your buffer (with '\0' termianator). In the above case, jwErrorPos() would return 4 because the 4th function in this sequence caused the error (the jwOpen() call is number 1)
+
+Since jWrite handles the JSON formatting, it's easy to create the output programatically (rather than in-line as above) like:
+```c
+jwOpen( buffer, buflen, JWOBJECT, JW_COMPACT );    // outer JSON is an object, compact format
+
+jwObj_array( "myArray" );                          // contains an array: "myArray":[...]
+for( i=0; i<myArrayLen; i++ )
+    jwArr_int( myArray[i] );                       // write zero or more array entries
+jwEnd();
+
+err= jwClose();
+```
+In this example, myArrayLen could be anything (0,1,2...) and jWrite handles the output and puts the array value separator commas in the right places.
+
+Any valid JSON sequence can be created with value types of Object, Array, int, double, bool, null and string. You can also add your own stringified values by inserting them raw, e.g., jwObj_raw( "key", rawtext ).
+
+There are longer examples in main.c and some more information in jWrite.h.
+
+## C++ "Arduino" Version
+The original jWrite (in straight C) has been converted to a C++ class which can be used on any platform. The .\jWrite_Cpp\ includes an Arduino sketch which prints a few examples on the Arduino IDE's Serial Monitor.
+
+Using the C++ version is very similar to the C version, the first example above becomes:
+
+```c
+jWrite jw( buffer, buflen );        // Create jWrite instance to use application buffer 
+jw.open( JW_OBJECT, JW_PRETTY );    // open root node as object 
+jw.obj_string( "key", "value" );    // writes "key":"value" 
+jw.obj_int( "int", 1 );             // writes "int":1 
+jw.obj_array( "anArray");           // start "anArray": [...] 
+   jw.arr_int( 0 );                 // add a few integers to the array 
+   jw.arr_int( 1 ); 
+   jw.arr_int( 2 ); 
+jw.end();                           // end the array 
+err= jw.close();                    // close root object - done
+```
+The jWrite_Demo.ino sketch shows several longer examples.
+
+## Points of Interest (C Version)
+The Internal Control Structure
+Internally, the jWrite functions keep a stack of the Object/Array depth and at every call check if that would result in an error or not. An almost minor point is that it manages your output buffer - once you pass a buffer and length to jwOpen(), it will not overrun it (it will return you an "output buffer full" error) and it will keep it '\0' terminated.
+
+You may have realised that these functions must store some state information (and the node stack) somewhere...
+
+...yes, there is a struct jWriteControl which keeps track of the internals and is used by all of the functions.
+
+Some of you may say "Oh, ok, fine" and others may say "Wait a minute... that's not GLOBAL is it ?"
+
+Well, yes and no...
+
+## To Be, or Not To Be, GLOBAL
+For many applications it is a lot simpler to have one global (static) instance of a structure which can be used for jWrite, it makes the API calls easy to type in - you don't have to supply a reference every time.
+
+However, that is not very flexible and does not allow for multiple uses of jWrite functions at the same time, so jWrite allows you to turn off the global by undefining JW_GLOBAL_CONTROL_STRUCT. This causes all the API functions to require a pointer to an application-supplied instance of struct jWriteControl.
+
+The above example with #define JW_GLOBAL_CONTROL_STRUCT commented out looks like:
+```c
+struct jWriteControl jwc;
+jwOpen( &jwc, buffer, buflen, JW_OBJECT, JW_PRETTY );  // open root node as object
+jwObj_string( &jwc, "key", "value" );                  // writes "key":"value"
+jwObj_int( &jwc, "int", 1 );                           // writes "int":1
+jwObj_array( &jwc, "anArray");                         // start "anArray": [...] 
+    jwArr_int( &jwc, 0 );                              // add a few integers to the array
+    jwArr_int( &jwc, 1 );
+    jwArr_int( &jwc, 2 );
+jwEnd( &jwc );                                         // end the array
+err= jwClose( &jwc );                                  // close root object - done
+```
+Which is a lot more to type in and begs to be a C++ class really... which has now been written with an example sketch for Arduino, although the class itself is applicable to any platform.
+
+## Conclusion
+The jWrite and jRead are simple to use and make handling JSON in C manageable without overhead nor a complicated API to learn, especially in embedded projects where you still need to be careful of memory and processor usage.
+
+The download jWrite_Demo contains the source for jWrite.cpp/jWrite.hpp and the jWrite_Demo.ino sketch which runs a few examples and prints the results to the Arduino IDE's Serial Monitor. It will run on an Arduino UNO and above. The jWrite class is generally applicable to any platform.
+
+jWrite C version is written in C89 and has no dependencies.
