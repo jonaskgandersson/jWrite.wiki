@@ -119,3 +119,4 @@ jWrite C version is written in C89 and has no dependencies.
 
 ## License
 
+This article, along with any associated source code and files, is licensed under [The Code Project Open License (CPOL)](https://www.codeproject.com/info/cpol10.aspx)
