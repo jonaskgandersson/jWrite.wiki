@@ -80,26 +80,7 @@ Any valid JSON sequence can be created with value types of Object, Array, int, d
 
 There are longer examples in main.c and some more information in jWrite.h.
 
-## C++ "Arduino" Version
-The original jWrite (in straight C) has been converted to a C++ class which can be used on any platform. The .\jWrite_Cpp\ includes an Arduino sketch which prints a few examples on the Arduino IDE's Serial Monitor.
-
-Using the C++ version is very similar to the C version, the first example above becomes:
-
-```c
-jWrite jw( buffer, buflen );        // Create jWrite instance to use application buffer 
-jw.open( JW_OBJECT, JW_PRETTY );    // open root node as object 
-jw.obj_string( "key", "value" );    // writes "key":"value" 
-jw.obj_int( "int", 1 );             // writes "int":1 
-jw.obj_array( "anArray");           // start "anArray": [...] 
-   jw.arr_int( 0 );                 // add a few integers to the array 
-   jw.arr_int( 1 ); 
-   jw.arr_int( 2 ); 
-jw.end();                           // end the array 
-err= jw.close();                    // close root object - done
-```
-The jWrite_Demo.ino sketch shows several longer examples.
-
-## Points of Interest (C Version)
+## Points of Interest
 The Internal Control Structure
 Internally, the jWrite functions keep a stack of the Object/Array depth and at every call check if that would result in an error or not. An almost minor point is that it manages your output buffer - once you pass a buffer and length to jwOpen(), it will not overrun it (it will return you an "output buffer full" error) and it will keep it '\0' terminated.
 
@@ -134,6 +115,7 @@ Which is a lot more to type in and begs to be a C++ class really... which has no
 ## Conclusion
 The jWrite and jRead are simple to use and make handling JSON in C manageable without overhead nor a complicated API to learn, especially in embedded projects where you still need to be careful of memory and processor usage.
 
-The download jWrite_Demo contains the source for jWrite.cpp/jWrite.hpp and the jWrite_Demo.ino sketch which runs a few examples and prints the results to the Arduino IDE's Serial Monitor. It will run on an Arduino UNO and above. The jWrite class is generally applicable to any platform.
-
 jWrite C version is written in C89 and has no dependencies.
+
+## License
+
